@@ -72,6 +72,10 @@
         </article>
       </div>
     </div>
+    <!-- 复样合批签收工作台：沉积物分析模块 -->
+    <SedimentReceiptPanel v-if="meta.key === 'sediment_analysis'" :on-changed="reload" />
+    <!-- 航次收样单与完成核对：调查航次模块 -->
+    <VoyageReceiptPanel v-if="meta.key === 'research_voyage'" :on-completed="reload" />
     <div class="stat-row">
       <article v-for="item in stats" :key="item.label" class="stat-card">
         <span class="stat-label">{{ item.label }}</span>
@@ -142,6 +146,7 @@
 
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
+      <span v-if="noticeMessage" class="notice-text" data-testid="action-notice">{{ noticeMessage }}</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
     </footer>
   </section>
@@ -149,6 +154,8 @@
 
 <script setup lang="ts">
 import { useWorkbench } from '@/composables/useWorkbench'
+import SedimentReceiptPanel from '@/components/SedimentReceiptPanel.vue'
+import VoyageReceiptPanel from '@/components/VoyageReceiptPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 
@@ -157,6 +164,7 @@ const {
   rows,
   total,
   errorMessage,
+  noticeMessage,
   filters,
   filterFields,
   showCreate,
@@ -174,6 +182,7 @@ const {
   openCreate,
   submitCreate,
   runAction,
+  reload,
 } = useWorkbench(props.moduleKey)
 </script>
 
@@ -315,5 +324,15 @@ const {
 .cross-links-cell .cross-link-tag {
   display: block;
   margin: 1px 0;
+}
+.page-foot {
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.notice-text {
+  color: #1e8449;
+  flex: 1;
+  text-align: right;
 }
 </style>

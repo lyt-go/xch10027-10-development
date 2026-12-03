@@ -16,6 +16,7 @@ export function useWorkbench(moduleKey: string) {
   const rows = ref<EntryRow[]>([])
   const total = ref(0)
   const errorMessage = ref('')
+  const noticeMessage = ref('')
   const filters = ref<Record<string, string>>({})
   const filterFields = meta.fields.slice(0, 3)
   const showCreate = ref(false)
@@ -91,9 +92,11 @@ export function useWorkbench(moduleKey: string) {
   async function submitCreate() {
     creating.value = true
     errorMessage.value = ''
+    noticeMessage.value = ''
     try {
       const result = await createEntry(meta.key, createValues.value)
       if (!result.ok) throw new Error(result.message)
+      noticeMessage.value = result.message || '登记成功'
       showCreate.value = false
       await reload()
     } catch (error) {
@@ -105,9 +108,11 @@ export function useWorkbench(moduleKey: string) {
 
   async function runAction(action: string, row: EntryRow) {
     errorMessage.value = ''
+    noticeMessage.value = ''
     try {
       const result = await applyAction(meta.key, Number(row.id), action)
       if (!result.ok) throw new Error(result.message)
+      noticeMessage.value = result.message || '操作成功'
       await reload()
     } catch (error) {
       errorMessage.value = error instanceof Error ? error.message : '操作失败'
@@ -153,6 +158,7 @@ export function useWorkbench(moduleKey: string) {
     rows,
     total,
     errorMessage,
+    noticeMessage,
     filters,
     filterFields,
     showCreate,

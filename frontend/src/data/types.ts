@@ -152,3 +152,143 @@ export type DependencyMap = {
     role: string
   }>
 }
+
+/** 工作台通用行：后端返回的是中文字段的开放记录，跨模块链接以 _link_ 前缀附加。 */
+export type EntryRow = Record<string, any> & {
+  id: number
+  status?: string
+  pending?: boolean
+  abnormal?: boolean
+}
+
+export type PageResult<T = EntryRow> = {
+  items: T[]
+  total: number
+  page?: number
+  size?: number
+}
+
+export type ActionResult = {
+  ok: boolean
+  message: string
+  entry?: EntryRow | null
+}
+
+export type OverviewCard = { label: string; value: number }
+export type OverviewModuleRow = {
+  name: string
+  created: number
+  pending: number
+  abnormal: number
+}
+export type OverviewResult = {
+  cards: OverviewCard[]
+  modules: OverviewModuleRow[]
+}
+
+export type ModuleMeta = {
+  key: string
+  name: string
+  entity: string
+  desc: string
+  fields: string[]
+  statuses: string[]
+  actions: string[]
+  hold: unknown
+  actionTargets: Record<string, string>
+  metrics: [string, string, string] | string[]
+}
+
+/** 复样合批签收：航次收样单视图。 */
+export type ReceiptTube = {
+  id: number
+  sample_code: string
+  样品编号?: string
+  voyage: string
+  role: '主样' | '复样' | string
+  main_code: string
+  current_parent_code: string
+  receipt_status: string
+  receipt_no?: string | null
+  signed_at?: string | null
+  sign_operator?: string | null
+  destination: string
+  split_operator?: string
+  split_history?: Array<{ at: string; operator: string; from_main: string; to_main: string; remark?: string }>
+  station?: string
+  depth?: string
+  remark?: string
+}
+
+export type ReceiptGroup = {
+  group_key: string
+  voyage: string
+  main_code: string
+  main_tube: ReceiptTube | null
+  replicate_tubes: ReceiptTube[]
+  tubes: ReceiptTube[]
+  tube_count: number
+  independent_units: number
+  signed_tube_count: number
+  group_status: '已交接' | '部分签收' | '待签收' | '分组冲突待澄清' | string
+  live_parent_consistent: boolean
+  receipt_nos: string[]
+  declared_in_batch_id?: number | null
+  conflict?: { group_key: string; message: string; issues?: any[] } | null
+  destinations: Array<{ sample_code: string; role: string; destination: string }>
+}
+
+export type ReceiptResponsibility = {
+  id: number
+  voyage: string
+  batch_id?: number | null
+  group_key: string
+  main_code: string
+  tube_ids: number[]
+  tube_codes: string[]
+  reason: string
+  status: '待处理' | '已处理' | string
+  owner: string
+  owner_source?: string
+  split_operator?: string
+  stage?: string
+  created_at: string
+  updated_at?: string
+  resolved_at?: string | null
+  resolver?: string | null
+  note?: string
+}
+
+export type ReceiptSheet = {
+  voyage: string
+  voyage_record?: EntryRow | null
+  generated_at: string
+  tubes: ReceiptTube[]
+  groups: ReceiptGroup[]
+  summary: ReceiptSummary
+  responsibilities: ReceiptResponsibility[]
+  handover: string
+}
+
+export type ReceiptSummary = {
+  tube_count: number
+  signed_tube_count: number
+  pending_tube_count: number
+  conflict_tube_count: number
+  group_count: number
+  independent_receipt_count: number
+  accepted_group_count: number
+  accepted_independent_count: number
+  conflict_group_count: number
+  open_responsibility_count: number
+}
+
+export type ReceiptApiResponse<T = any> = {
+  ok: boolean
+  message?: string
+  sheet?: ReceiptSheet
+  batch?: any
+  items?: T[]
+  responsibilities?: ReceiptResponsibility[]
+  [key: string]: any
+}

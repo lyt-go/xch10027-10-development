@@ -75,3 +75,42 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 沉积物复样合批签收
+
+沉积物分析支持把同一航次的主样与认可复样按实际样本整批签收，调查航次凭**航次收样单**核对实际到样。
+领域逻辑集中在 `backend/app/services/receipt.py`，台账持久化在 `sample_receipt` 模块（合批收样单、收样责任、结航核对、拆分事件）。
+
+核心规则：
+
+- 样品管在 `sediment_analysis` 记录上使用 `样品编号 / 航次编号 / 样品角色（主样|复样）/ 主样编号` 字段；登记接口兼容 `sample_code / voyage / role / main_code` 等别名。
+- 一份主样 + 其认可的一份复样组成一个收样组，在航次**独立收样数**里只计 1；收样单逐管列示两管的签收状态、签收单号与去向（主样→主分析线，复样→留存与平行复核线）。
+- 主样与复样必须同航次；按编号凑组时只在本航次内解析，上一航次的同号管会被拒绝（`不能跨航次领取同号管`）。
+- 合批签收按管生成签收行；同一申请（相同请求指纹或 `idempotency_key`）重发只回放原单，已签收管引用原签收、**不生成第二次签收**。
+- 分组与台账归属冲突（如 R 复份错挂在 S21 主样下、实际应拆回 S22）的组不强行签收，生成 `冲突暂缓` 行和**收样责任单**，责任人优先取执行拆分的实验员。
+- 航次 `完成航次`（通用动作或专用完成接口）会先核对收样单、为未清管确保责任单并把航次流转为已完成；责任人在拆分澄清后调用责任单 `continue` 补签收，收样单转为全部交接。
+- 合批与拆分都在 SQLite 写事务内提交（`Store.edit_many` 跨模块原子），并发请求由写锁串行化。
+
+主要接口（均返回统一 `{ ok, message, ... }`，业务失败为 HTTP 200 + `ok:false`）：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/receipts/sheet/{voyage_no}`（或 `/api/receipts/sheet?voyage=`） | 航次收样单：管明细、收样组、独立收样数、责任单 |
+| POST | `/api/receipts/batch` | 复样合批签收；体含 `voyage`、`operator`、`groups:[{main,replicates[]}]` 或扁平 `samples/tubes`、`all_voyage`、`idempotency_key` |
+| POST | `/api/receipts/split` | 实验员拆管：`{voyage, sample, to_main, operator, remark}` |
+| GET | `/api/receipts/batches?voyage=` | 合批收样单台账 |
+| GET | `/api/receipts/responsibilities?voyage=&open=true` | 收样责任列表 |
+| POST | `/api/receipts/responsibilities/{id}/continue` | 责任继续处理：核对归属后补签收 |
+| POST | `/api/receipts/voyage/{voyage_ref}/complete` | 航次完成请求：核对收样单 + 移交责任（`voyage_ref` 可为航次编号或 id） |
+| POST | `/api/sediment_analysis/{id}/actions` | 通用动作入口也支持 `{"action":"拆分复样","values":{"to_main":"..."}}`；`完成航次` 动作自动挂接收样核对 |
+
+前端入口：沉积物分析页的「复样合批签收 · 航次收样单」面板（分组申报核对、合批、拆分、责任续办），
+调查航次页的「航次收样单 · 完成请求核对」面板（选航次、看独立收样数与责任人、发出完成请求）。
+
+场景回放与核验脚本（仅用标准库，会自启临时后端与临时数据库）：
+
+```bash
+cd backend
+.venv/bin/python scripts/verify_voy15.py     # 32 项断言：确定性冲突轮 + 并发拆管/签收 + 重发幂等 + 结航责任 + 跨航次守卫
+BASE_URL=http://127.0.0.1:8000 .venv/bin/python scripts/stage_voy15.py  # 可选：向运行中的后端登记 voy_v15 起始世界
+```
